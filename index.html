@@ -1,365 +1,453 @@
-import React, { useState, useEffect } from 'react';
-import { Clock, MapPin, ShoppingCart, Plus, Minus, Trash2, CheckCircle, Utensils, Receipt, X, Loader2 } from 'lucide-react';
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台大食堂 雲端點餐系統</title>
+  
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 引入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
 
-// 模擬的菜單資料 (台式中餐)
-const MENU_DATA = [
-  { id: 1, category: '主食', name: '經典滷肉飯', price: 40, description: '肥瘦相間，台大生最愛', image: '🍚' },
-  { id: 2, category: '主食', name: '古早味排骨飯', price: 90, description: '現炸厚切排骨配三樣配菜', image: '🍱' },
-  { id: 3, category: '主食', name: '紅燒牛肉麵', price: 120, description: '大塊牛腱肉與濃郁紅燒湯頭', image: '🍜' },
-  { id: 4, category: '主食', name: '雞肉飯', price: 50, description: '嘉義風味，淋上香濃雞油', image: '🐔' },
-  { id: 5, category: '主食', name: '素食炒米粉', price: 60, description: '健康素食，豐富蔬菜', image: '🥢' },
-  { id: 6, category: '小菜', name: '燙青菜', price: 35, description: '每日產地直送時蔬', image: '🥬' },
-  { id: 7, category: '小菜', name: '滷蛋', price: 15, description: '入味香Ｑ', image: '🥚' },
-  { id: 8, category: '小菜', name: '蒜泥白肉', price: 60, description: '嚴選五花肉佐特製蒜蓉醬', image: '🥓' },
-  { id: 9, category: '小菜', name: '涼拌小黃瓜', price: 30, description: '清脆爽口，開胃首選', image: '🥒' },
-  { id: 10, category: '湯品', name: '新竹貢丸湯', price: 30, description: '大骨熬製清湯', image: '🥣' },
-  { id: 11, category: '湯品', name: '薑絲蛤蜊湯', price: 45, description: '鮮甜海味', image: '🍲' },
-  { id: 12, category: '湯品', name: '蘿蔔排骨湯', price: 50, description: '清甜白蘿蔔與軟嫩排骨', image: '🍲' },
-];
+  <style>
+    /* 隱藏元素的實用 class */
+    .hidden-modal { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-100 flex flex-col font-sans text-stone-800">
 
-// 請在這裡填入您部署的 Google Apps Script 網頁應用程式網址
-const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw0suVGOlF2sk5f4l0cHN9SEQ46t32oYnmLywIc6zINLhlSS-bAGaOFiXu6QKe9z-ceWA/exec';
+  <!-- 頂部導覽列 -->
+  <header class="bg-red-800 text-white shadow-md p-4 sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-red-800 p-2 rounded-full">
+          <i data-lucide="utensils" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-wider">台大食堂 雲端點餐系統</h1>
+      </div>
+      
+      <div class="flex items-center gap-6 text-red-50">
+        <!-- 時間顯示 -->
+        <div class="flex items-center gap-2 bg-red-900/50 px-4 py-2 rounded-lg">
+          <i data-lucide="clock" class="w-[18px] h-[18px]"></i>
+          <span id="current-time" class="font-mono text-sm sm:text-base tracking-wide">
+            --/--/---- --:--:--
+          </span>
+        </div>
+        
+        <!-- 桌號設定 -->
+        <div class="flex items-center gap-2 bg-red-900/50 px-4 py-2 rounded-lg">
+          <i data-lucide="map-pin" class="w-[18px] h-[18px]"></i>
+          <span class="text-sm sm:text-base">桌號：</span>
+          <input 
+            type="text" 
+            id="table-number"
+            value="A-12"
+            oninput="updateTableNumber(this.value)"
+            class="bg-transparent border-b border-red-300 outline-none w-16 text-center font-bold text-white placeholder-red-300"
+            placeholder="輸入"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
 
-export default function App() {
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [tableNumber, setTableNumber] = useState('A-12'); // 預設桌號
-  const [activeCategory, setActiveCategory] = useState('全部');
-  const [cart, setCart] = useState([]);
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false); // 新增：送出中的 loading 狀態
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl mx-auto w-full p-4 flex flex-col lg:flex-row gap-6">
+    
+    <!-- 左側：菜單區 -->
+    <div class="flex-1 flex flex-col gap-4">
+      <!-- 分類標籤 -->
+      <div id="category-container" class="flex flex-wrap gap-2 mb-2">
+        <!-- 分類按鈕將由 JS 動態生成 -->
+      </div>
 
-  // 更新時鐘
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+      <!-- 餐點網格 -->
+      <div id="menu-container" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 overflow-y-auto pb-20 lg:pb-0">
+        <!-- 餐點卡片將由 JS 動態生成 -->
+      </div>
+    </div>
 
-  const categories = ['全部', ...new Set(MENU_DATA.map(item => item.category))];
+    <!-- 右側：點餐內容 (購物車) -->
+    <div class="w-full lg:w-96 bg-white rounded-2xl shadow-lg border border-stone-200 flex flex-col h-[calc(100vh-140px)] sticky top-24">
+      <div class="p-4 border-b border-stone-100 flex items-center justify-between bg-stone-50 rounded-t-2xl">
+        <h2 class="text-xl font-bold flex items-center gap-2">
+          <i data-lucide="shopping-cart" class="w-6 h-6 text-red-700"></i>
+          點餐內容
+        </h2>
+        <span id="cart-count" class="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-bold">
+          0 項
+        </span>
+      </div>
 
-  const filteredMenu = activeCategory === '全部' 
-    ? MENU_DATA 
-    : MENU_DATA.filter(item => item.category === activeCategory);
+      <div id="cart-items-container" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+        <!-- 購物車項目將由 JS 動態生成 -->
+      </div>
 
-  // 加入購物車
-  const addToCart = (item) => {
-    setCart(prevCart => {
-      const existingItem = prevCart.find(cartItem => cartItem.id === item.id);
+      <div class="p-4 bg-stone-50 border-t border-stone-200 rounded-b-2xl">
+        <div class="flex justify-between items-center mb-4">
+          <span class="text-stone-600 font-medium">總金額</span>
+          <span id="cart-total" class="text-2xl font-bold text-red-700">$0</span>
+        </div>
+        <button 
+          id="submit-order-btn"
+          onclick="handleSubmitOrder()"
+          class="w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-md bg-stone-300 text-stone-500 cursor-not-allowed shadow-none"
+          disabled
+        >
+          <i data-lucide="check-circle" class="w-5 h-5"></i>
+          <span>確認送出訂單</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 結帳/訂單明細 彈出視窗 (Receipt Modal) -->
+  <div id="receipt-modal" class="hidden-modal fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-[fadeIn_0.2s_ease-out]">
+      
+      <div class="bg-red-800 p-6 text-white text-center relative">
+        <button 
+          onclick="closeReceipt()"
+          class="absolute top-4 right-4 text-white/70 hover:text-white transition-colors"
+        >
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+        <i data-lucide="receipt" class="w-12 h-12 mx-auto mb-3 text-red-200"></i>
+        <h2 class="text-2xl font-bold tracking-widest mb-1">點餐成功</h2>
+        <p class="text-red-200 text-sm">請等候叫號或送餐服務</p>
+      </div>
+
+      <div class="p-6 bg-stone-50">
+        <!-- 重點資訊：桌號與時間 -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div class="bg-white p-3 rounded-lg border border-stone-200 text-center shadow-sm">
+            <p class="text-xs text-stone-500 mb-1 flex items-center justify-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 您的桌號</p>
+            <p id="receipt-table" class="text-2xl font-bold text-red-800"></p>
+          </div>
+          <div class="bg-white p-3 rounded-lg border border-stone-200 text-center shadow-sm">
+            <p class="text-xs text-stone-500 mb-1 flex items-center justify-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> 點餐時間</p>
+            <p id="receipt-time" class="text-lg font-bold text-stone-800 leading-tight"></p>
+            <p id="receipt-date" class="text-xs text-stone-400 mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- 重點資訊：點餐內容 -->
+        <div class="mb-2">
+          <h3 class="font-bold text-stone-700 border-b border-stone-300 pb-2 mb-3">詳細點餐內容</h3>
+          <div id="receipt-items" class="max-h-60 overflow-y-auto pr-2">
+            <!-- 明細將由 JS 填入 -->
+          </div>
+        </div>
+
+        <div class="border-t-2 border-dashed border-stone-300 pt-4 mt-2 flex justify-between items-center">
+          <span class="font-bold text-stone-600">總計金額</span>
+          <span id="receipt-total" class="text-3xl font-bold text-red-700"></span>
+        </div>
+      </div>
+
+      <div class="p-4 bg-white border-t border-stone-100">
+        <button 
+          onclick="handleNewOrder()"
+          class="w-full py-3 bg-stone-800 text-white rounded-xl font-bold hover:bg-stone-900 transition-colors"
+        >
+          完成並返回首頁
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 模擬的菜單資料
+    const MENU_DATA = [
+      { id: 1, category: '主食', name: '經典滷肉飯', price: 40, description: '肥瘦相間，台大生最愛', image: '🍚' },
+      { id: 2, category: '主食', name: '古早味排骨飯', price: 90, description: '現炸厚切排骨配三樣配菜', image: '🍱' },
+      { id: 3, category: '主食', name: '紅燒牛肉麵', price: 120, description: '大塊牛腱肉與濃郁紅燒湯頭', image: '🍜' },
+      { id: 4, category: '主食', name: '雞肉飯', price: 50, description: '嘉義風味，淋上香濃雞油', image: '🐔' },
+      { id: 5, category: '主食', name: '素食炒米粉', price: 60, description: '健康素食，豐富蔬菜', image: '🥢' },
+      { id: 6, category: '小菜', name: '燙青菜', price: 35, description: '每日產地直送時蔬', image: '🥬' },
+      { id: 7, category: '小菜', name: '滷蛋', price: 15, description: '入味香Ｑ', image: '🥚' },
+      { id: 8, category: '小菜', name: '蒜泥白肉', price: 60, description: '嚴選五花肉佐特製蒜蓉醬', image: '🥓' },
+      { id: 9, category: '小菜', name: '涼拌小黃瓜', price: 30, description: '清脆爽口，開胃首選', image: '🥒' },
+      { id: 10, category: '湯品', name: '新竹貢丸湯', price: 30, description: '大骨熬製清湯', image: '🥣' },
+      { id: 11, category: '湯品', name: '薑絲蛤蜊湯', price: 45, description: '鮮甜海味', image: '🍲' },
+      { id: 12, category: '湯品', name: '蘿蔔排骨湯', price: 50, description: '清甜白蘿蔔與軟嫩排骨', image: '🍲' },
+    ];
+
+    const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw0suVGOlF2sk5f4l0cHN9SEQ46t32oYnmLywIc6zINLhlSS-bAGaOFiXu6QKe9z-ceWA/exec';
+
+    // 狀態變數
+    let currentTime = new Date();
+    let tableNumber = 'A-12';
+    let activeCategory = '全部';
+    let cart = [];
+    let isSubmitting = false;
+
+    // 取得所有唯一分類
+    const categories = ['全部', ...new Set(MENU_DATA.map(item => item.category))];
+
+    // 初始化應用程式
+    function initApp() {
+      lucide.createIcons(); // 初始化圖標
+      startClock();
+      renderCategories();
+      renderMenu();
+      renderCart();
+    }
+
+    // 時鐘更新邏輯
+    function startClock() {
+      const timeEl = document.getElementById('current-time');
+      setInterval(() => {
+        currentTime = new Date();
+        const formatted = new Intl.DateTimeFormat('zh-TW', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hour12: false
+        }).format(currentTime);
+        timeEl.textContent = formatted;
+      }, 1000);
+    }
+
+    // 更新桌號
+    function updateTableNumber(value) {
+      tableNumber = value;
+    }
+
+    // 設定目前分類
+    function setActiveCategory(category) {
+      activeCategory = category;
+      renderCategories();
+      renderMenu();
+    }
+
+    // 渲染分類按鈕
+    function renderCategories() {
+      const container = document.getElementById('category-container');
+      container.innerHTML = categories.map(category => `
+        <button
+          onclick="setActiveCategory('${category}')"
+          class="px-5 py-2 rounded-full font-medium transition-all duration-200 ${
+            activeCategory === category 
+              ? 'bg-red-700 text-white shadow-md' 
+              : 'bg-white text-stone-600 hover:bg-red-50 hover:text-red-700 border border-stone-200'
+          }"
+        >
+          ${category}
+        </button>
+      `).join('');
+    }
+
+    // 渲染餐點菜單
+    function renderMenu() {
+      const container = document.getElementById('menu-container');
+      const filteredMenu = activeCategory === '全部' 
+        ? MENU_DATA 
+        : MENU_DATA.filter(item => item.category === activeCategory);
+
+      container.innerHTML = filteredMenu.map(item => `
+        <div class="bg-white rounded-xl shadow-sm border border-stone-100 p-4 flex flex-col hover:shadow-md transition-shadow">
+          <div class="flex justify-between items-start mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-3xl">${item.image}</span>
+              <div>
+                <h3 class="text-lg font-bold text-stone-800">${item.name}</h3>
+                <span class="text-xs px-2 py-0.5 bg-stone-100 text-stone-500 rounded-full">${item.category}</span>
+              </div>
+            </div>
+            <span class="text-lg font-bold text-red-700">$${item.price}</span>
+          </div>
+          <p class="text-sm text-stone-500 mt-1 flex-1">${item.description}</p>
+          <button 
+            onclick="addToCart(${item.id})"
+            class="mt-4 w-full bg-red-50 text-red-700 hover:bg-red-700 hover:text-white py-2 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+          >
+            <i data-lucide="plus" class="w-[18px] h-[18px]"></i> 加入點餐
+          </button>
+        </div>
+      `).join('');
+      
+      lucide.createIcons();
+    }
+
+    // 加入購物車
+    function addToCart(id) {
+      const item = MENU_DATA.find(i => i.id === id);
+      const existingItem = cart.find(cartItem => cartItem.id === id);
+      
       if (existingItem) {
-        return prevCart.map(cartItem => 
-          cartItem.id === item.id ? { ...cartItem, quantity: cartItem.quantity + 1 } : cartItem
-        );
+        existingItem.quantity += 1;
+      } else {
+        cart.push({ ...item, quantity: 1 });
       }
-      return [...prevCart, { ...item, quantity: 1 }];
-    });
-  };
+      renderCart();
+    }
 
-  // 減少數量
-  const decreaseQuantity = (id) => {
-    setCart(prevCart => 
-      prevCart.map(item => {
-        if (item.id === id) {
-          return { ...item, quantity: Math.max(0, item.quantity - 1) };
+    // 減少數量
+    function decreaseQuantity(id) {
+      const itemIndex = cart.findIndex(item => item.id === id);
+      if (itemIndex > -1) {
+        cart[itemIndex].quantity -= 1;
+        if (cart[itemIndex].quantity <= 0) {
+          cart.splice(itemIndex, 1);
         }
-        return item;
-      }).filter(item => item.quantity > 0)
-    );
-  };
-
-  // 移除品項
-  const removeFromCart = (id) => {
-    setCart(prevCart => prevCart.filter(item => item.id !== id));
-  };
-
-  // 計算總計
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  // 送出訂單 (加入發送至 Google Sheets 的邏輯)
-  const handleSubmitOrder = async () => {
-    if (cart.length === 0) {
-      alert("請先選擇餐點再送出訂單！");
-      return;
-    }
-    if (!tableNumber) {
-      alert("請輸入桌號！");
-      return;
+      }
+      renderCart();
     }
 
-    setIsSubmitting(true);
+    // 移除品項
+    function removeFromCart(id) {
+      cart = cart.filter(item => item.id !== id);
+      renderCart();
+    }
 
-    try {
-      // 整理要寫入 Excel 的資料格式
+    // 渲染購物車
+    function renderCart() {
+      const container = document.getElementById('cart-items-container');
+      const countEl = document.getElementById('cart-count');
+      const totalEl = document.getElementById('cart-total');
+      const submitBtn = document.getElementById('submit-order-btn');
+
+      const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+      const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+      countEl.textContent = `${totalItems} 項`;
+      totalEl.textContent = `$${totalPrice}`;
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-stone-400 gap-3">
+            <i data-lucide="utensils" class="w-12 h-12 opacity-20"></i>
+            <p>尚未選擇任何餐點</p>
+          </div>
+        `;
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-none bg-stone-300 text-stone-500 cursor-not-allowed";
+      } else {
+        container.innerHTML = cart.map(item => `
+          <div class="flex items-center justify-between p-3 bg-stone-50 rounded-lg border border-stone-100">
+            <div class="flex-1">
+              <h4 class="font-bold text-stone-800">${item.name}</h4>
+              <p class="text-red-700 font-medium">$${item.price}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="flex items-center bg-white border border-stone-200 rounded-lg">
+                <button onclick="decreaseQuantity(${item.id})" class="p-1.5 text-stone-500 hover:text-red-600 transition-colors">
+                  <i data-lucide="minus" class="w-4 h-4"></i>
+                </button>
+                <span class="w-8 text-center font-bold text-stone-800">${item.quantity}</span>
+                <button onclick="addToCart(${item.id})" class="p-1.5 text-stone-500 hover:text-red-600 transition-colors">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <button onclick="removeFromCart(${item.id})" class="p-2 text-stone-300 hover:text-red-600 transition-colors">
+                <i data-lucide="trash-2" class="w-[18px] h-[18px]"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+        
+        if(!isSubmitting) {
+            submitBtn.disabled = false;
+            submitBtn.className = "w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-md bg-red-700 text-white hover:bg-red-800 hover:shadow-lg active:scale-[0.98]";
+        }
+      }
+      lucide.createIcons();
+    }
+
+    // 送出訂單邏輯
+    async function handleSubmitOrder() {
+      if (cart.length === 0) {
+        alert("請先選擇餐點再送出訂單！");
+        return;
+      }
+      if (!tableNumber) {
+        alert("請輸入桌號！");
+        return;
+      }
+
+      const submitBtn = document.getElementById('submit-order-btn');
+      isSubmitting = true;
+      submitBtn.disabled = true;
+      submitBtn.className = "w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-none bg-stone-300 text-stone-500 cursor-not-allowed";
+      submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> <span>訂單送出中...</span>`;
+      lucide.createIcons();
+
+      const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
       const orderData = {
         time: currentTime.toLocaleString('zh-TW'),
         tableNumber: tableNumber,
-        details: cart.map(item => `${item.name} x${item.quantity}`).join(', '), // 組合餐點字串
+        details: cart.map(item => `${item.name} x${item.quantity}`).join(', '),
         total: totalPrice
       };
 
-      // 檢查使用者是否已經替換了網址
-      if (GOOGLE_SHEETS_WEB_APP_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
-        // 使用 text/plain 可以避免觸發瀏覽器的 CORS 預檢請求錯誤
-        await fetch(GOOGLE_SHEETS_WEB_APP_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8',
-          },
-          body: JSON.stringify(orderData)
-        });
-      } else {
-        // 若還沒設定網址，先模擬等待 1 秒鐘的送出動畫
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        console.log("尚未設定 Google API 網址，此為模擬送出：", orderData);
-      }
-
-      setShowReceipt(true);
-    } catch (error) {
-      console.error("傳送至 Google Sheets 失敗：", error);
-      alert("訂單送出發生異常，請確認網路連線或稍後再試。");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // 清空並重新點餐
-  const handleNewOrder = () => {
-    setCart([]);
-    setShowReceipt(false);
-  };
-
-  // 格式化時間
-  const formatDateTime = (date) => {
-    return new Intl.DateTimeFormat('zh-TW', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hour12: false
-    }).format(date);
-  };
-
-  return (
-    <div className="min-h-screen bg-stone-100 flex flex-col font-sans text-stone-800">
-      
-      {/* 頂部導覽列 */}
-      <header className="bg-red-800 text-white shadow-md p-4 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-white text-red-800 p-2 rounded-full">
-              <Utensils size={24} />
-            </div>
-            <h1 className="text-2xl font-bold tracking-wider">台大食堂 雲端點餐系統</h1>
-          </div>
-          
-          <div className="flex items-center gap-6 text-red-50">
-            {/* 時間顯示 */}
-            <div className="flex items-center gap-2 bg-red-900/50 px-4 py-2 rounded-lg">
-              <Clock size={18} />
-              <span className="font-mono text-sm sm:text-base tracking-wide">
-                {formatDateTime(currentTime)}
-              </span>
-            </div>
-            
-            {/* 桌號設定 */}
-            <div className="flex items-center gap-2 bg-red-900/50 px-4 py-2 rounded-lg">
-              <MapPin size={18} />
-              <span className="text-sm sm:text-base">桌號：</span>
-              <input 
-                type="text" 
-                value={tableNumber}
-                onChange={(e) => setTableNumber(e.target.value)}
-                className="bg-transparent border-b border-red-300 outline-none w-16 text-center font-bold text-white placeholder-red-300"
-                placeholder="輸入"
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* 主要內容區 */}
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 flex flex-col lg:flex-row gap-6">
+      try {
+        if (GOOGLE_SHEETS_WEB_APP_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+          await fetch(GOOGLE_SHEETS_WEB_APP_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8',
+            },
+            body: JSON.stringify(orderData)
+          });
+        } else {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
         
-        {/* 左側：菜單區 */}
-        <div className="flex-1 flex flex-col gap-4">
-          {/* 分類標籤 */}
-          <div className="flex flex-wrap gap-2 mb-2">
-            {categories.map(category => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={`px-5 py-2 rounded-full font-medium transition-all duration-200 ${
-                  activeCategory === category 
-                    ? 'bg-red-700 text-white shadow-md' 
-                    : 'bg-white text-stone-600 hover:bg-red-50 hover:text-red-700 border border-stone-200'
-                }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
+        showReceipt(totalPrice);
+      } catch (error) {
+        console.error("傳送至 Google Sheets 失敗：", error);
+        alert("訂單送出發生異常，請確認網路連線或稍後再試。");
+      } finally {
+        isSubmitting = false;
+        // 恢復按鈕狀態，這裡會由 renderCart 重新決定狀態
+        submitBtn.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5"></i> <span>確認送出訂單</span>`;
+        renderCart(); 
+      }
+    }
 
-          {/* 餐點網格 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 overflow-y-auto pb-20 lg:pb-0">
-            {filteredMenu.map(item => (
-              <div key={item.id} className="bg-white rounded-xl shadow-sm border border-stone-100 p-4 flex flex-col hover:shadow-md transition-shadow">
-                <div className="flex justify-between items-start mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-3xl">{item.image}</span>
-                    <div>
-                      <h3 className="text-lg font-bold text-stone-800">{item.name}</h3>
-                      <span className="text-xs px-2 py-0.5 bg-stone-100 text-stone-500 rounded-full">{item.category}</span>
-                    </div>
-                  </div>
-                  <span className="text-lg font-bold text-red-700">${item.price}</span>
-                </div>
-                <p className="text-sm text-stone-500 mt-1 flex-1">{item.description}</p>
-                <button 
-                  onClick={() => addToCart(item)}
-                  className="mt-4 w-full bg-red-50 text-red-700 hover:bg-red-700 hover:text-white py-2 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-                >
-                  <Plus size={18} /> 加入點餐
-                </button>
-              </div>
-            ))}
+    // 顯示收據
+    function showReceipt(totalPrice) {
+      document.getElementById('receipt-table').textContent = tableNumber;
+      
+      const timeStr = currentTime.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = currentTime.toLocaleDateString('zh-TW');
+      document.getElementById('receipt-time').textContent = timeStr;
+      document.getElementById('receipt-date').textContent = dateStr;
+
+      const itemsHtml = cart.map(item => `
+        <div class="flex justify-between items-start py-2 text-sm">
+          <div class="flex gap-2">
+            <span class="text-stone-800 font-medium">${item.name}</span>
+            <span class="text-stone-500">x ${item.quantity}</span>
           </div>
+          <span class="font-mono text-stone-700">$${item.price * item.quantity}</span>
         </div>
+      `).join('');
+      
+      document.getElementById('receipt-items').innerHTML = itemsHtml;
+      document.getElementById('receipt-total').textContent = `$${totalPrice}`;
 
-        {/* 右側：點餐內容 (購物車) */}
-        <div className="w-full lg:w-96 bg-white rounded-2xl shadow-lg border border-stone-200 flex flex-col h-[calc(100vh-140px)] sticky top-24">
-          <div className="p-4 border-b border-stone-100 flex items-center justify-between bg-stone-50 rounded-t-2xl">
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <ShoppingCart size={24} className="text-red-700" />
-              點餐內容
-            </h2>
-            <span className="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-bold">
-              {totalItems} 項
-            </span>
-          </div>
+      document.getElementById('receipt-modal').classList.remove('hidden-modal');
+    }
 
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-            {cart.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-stone-400 gap-3">
-                <Utensils size={48} className="opacity-20" />
-                <p>尚未選擇任何餐點</p>
-              </div>
-            ) : (
-              cart.map(item => (
-                <div key={item.id} className="flex items-center justify-between p-3 bg-stone-50 rounded-lg border border-stone-100">
-                  <div className="flex-1">
-                    <h4 className="font-bold text-stone-800">{item.name}</h4>
-                    <p className="text-red-700 font-medium">${item.price}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center bg-white border border-stone-200 rounded-lg">
-                      <button onClick={() => decreaseQuantity(item.id)} className="p-1.5 text-stone-500 hover:text-red-600 transition-colors">
-                        <Minus size={16} />
-                      </button>
-                      <span className="w-8 text-center font-bold text-stone-800">{item.quantity}</span>
-                      <button onClick={() => addToCart(item)} className="p-1.5 text-stone-500 hover:text-red-600 transition-colors">
-                        <Plus size={16} />
-                      </button>
-                    </div>
-                    <button onClick={() => removeFromCart(item.id)} className="p-2 text-stone-300 hover:text-red-600 transition-colors">
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+    // 關閉收據 (不清除購物車)
+    function closeReceipt() {
+      document.getElementById('receipt-modal').classList.add('hidden-modal');
+    }
 
-          <div className="p-4 bg-stone-50 border-t border-stone-200 rounded-b-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <span className="text-stone-600 font-medium">總金額</span>
-              <span className="text-2xl font-bold text-red-700">${totalPrice}</span>
-            </div>
-            <button 
-              onClick={handleSubmitOrder}
-              disabled={cart.length === 0 || isSubmitting}
-              className={`w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-md
-                ${(cart.length === 0 || isSubmitting)
-                  ? 'bg-stone-300 text-stone-500 cursor-not-allowed shadow-none' 
-                  : 'bg-red-700 text-white hover:bg-red-800 hover:shadow-lg active:scale-[0.98]'
-                }`}
-            >
-              {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle size={20} />}
-              {isSubmitting ? '訂單送出中...' : '確認送出訂單'}
-            </button>
-          </div>
-        </div>
+    // 清空並重新點餐
+    function handleNewOrder() {
+      cart = [];
+      closeReceipt();
+      renderCart();
+    }
 
-      </main>
-
-      {/* 結帳/訂單明細 彈出視窗 (Receipt Modal) */}
-      {showReceipt && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            
-            <div className="bg-red-800 p-6 text-white text-center relative">
-              <button 
-                onClick={() => setShowReceipt(false)}
-                className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors"
-              >
-                <X size={24} />
-              </button>
-              <Receipt size={48} className="mx-auto mb-3 text-red-200" />
-              <h2 className="text-2xl font-bold tracking-widest mb-1">點餐成功</h2>
-              <p className="text-red-200 text-sm">請等候叫號或送餐服務</p>
-            </div>
-
-            <div className="p-6 bg-stone-50">
-              {/* 重點資訊：桌號與時間 */}
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="bg-white p-3 rounded-lg border border-stone-200 text-center shadow-sm">
-                  <p className="text-xs text-stone-500 mb-1 flex items-center justify-center gap-1"><MapPin size={14}/> 您的桌號</p>
-                  <p className="text-2xl font-bold text-red-800">{tableNumber}</p>
-                </div>
-                <div className="bg-white p-3 rounded-lg border border-stone-200 text-center shadow-sm">
-                  <p className="text-xs text-stone-500 mb-1 flex items-center justify-center gap-1"><Clock size={14}/> 點餐時間</p>
-                  <p className="text-lg font-bold text-stone-800 leading-tight">
-                    {currentTime.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                  <p className="text-xs text-stone-400 mt-0.5">
-                    {currentTime.toLocaleDateString('zh-TW')}
-                  </p>
-                </div>
-              </div>
-
-              {/* 重點資訊：點餐內容 */}
-              <div className="mb-2">
-                <h3 className="font-bold text-stone-700 border-b border-stone-300 pb-2 mb-3">詳細點餐內容</h3>
-                <div className="max-h-60 overflow-y-auto pr-2">
-                  {cart.map(item => (
-                    <div key={item.id} className="flex justify-between items-start py-2 text-sm">
-                      <div className="flex gap-2">
-                        <span className="text-stone-800 font-medium">{item.name}</span>
-                        <span className="text-stone-500">x {item.quantity}</span>
-                      </div>
-                      <span className="font-mono text-stone-700">${item.price * item.quantity}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="border-t-2 border-dashed border-stone-300 pt-4 mt-2 flex justify-between items-center">
-                <span className="font-bold text-stone-600">總計金額</span>
-                <span className="text-3xl font-bold text-red-700">${totalPrice}</span>
-              </div>
-            </div>
-
-            <div className="p-4 bg-white border-t border-stone-100">
-              <button 
-                onClick={handleNewOrder}
-                className="w-full py-3 bg-stone-800 text-white rounded-xl font-bold hover:bg-stone-900 transition-colors"
-              >
-                完成並返回首頁
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-    </div>
-  );
-}
+    // 頁面載入後初始化
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
